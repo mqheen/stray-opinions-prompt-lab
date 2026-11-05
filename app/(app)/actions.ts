@@ -1,0 +1,138 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/app/lib/supabase/server';
+import { requireAdmin } from '@/app/lib/auth';
+import { slugify } from '@/app/lib/format';
+
+export type ActionResult = { error?: string; id?: number };
+
+const NOT_ADMIN = { error: 'Not authorized.' };
+
+export async function signOut() {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+    redirect('/login');
+}
+
+function dbError(message: string, code?: string) {
+    return code === '23505' ? 'That value is already taken (slug or step order must be unique).' : message;
+}
+
+// ---- Chains ----
+
+export async function saveChain(chainId: number | null, fd: FormData): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    if (!admin) return NOT_ADMIN;
+
+    const name = String(fd.get('name') ?? '').trim();
+    const slug = slugify(String(fd.get('slug') ?? '')) || slugify(name);
+    if (!name) return { error: 'Name is required.' };
+    if (!slug) return { error: 'Slug is required.' };
+
+    const values = {
+        name,
+        slug,
+        description: String(fd.get('description') ?? '').trim() || null,
+        is_active: fd.get('is_active') === 'on',
+    };
+
+    if (chainId === null) {
+        const { data, error } = await admin.supabase.from('prompt_chains').insert(values).select('id').single();
+        if (error) return { error: dbError(error.message, error.code) };
+        revalidatePath('/');
+        return { id: data.id };
+    }
+    const { error } = await admin.supabase.from('prompt_chains').update(values).eq('id', chainId);
+    if (error) return { error: dbError(error.message, error.code) };
+    revalidatePath('/');
+    revalidatePath(`/chains/${chainId}`);
+    return { id: chainId };
+}
+
+export async function deleteChain(chainId: number): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    if (!admin) return NOT_ADMIN;
+    const { error } = await admin.supabase.from('prompt_chains').delete().eq('id', chainId);
+    if (error) return { error: error.message };
+    revalidatePath('/');
+    return {};
+}
+
+// ---- Steps ----
+
+export async function saveStep(chainId: number, stepId: number | null, fd: FormData): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    if (!admin) return NOT_ADMIN;
+
+    const name = String(fd.get('name') ?? '').trim();
+    const promptTemplate = String(fd.get('prompt_template') ?? '');
+    const outputKey = String(fd.get('output_key') ?? '').trim();
+    const modelId = Number(fd.get('model_id'));
+    if (!name) return { error: 'Name is required.' };
+    if (!outputKey) return { error: 'Output key is required.' };
+    if (!promptTemplate.trim()) return { error: 'Prompt template is required.' };
+    if (!Number.isInteger(modelId) || modelId <= 0) return { error: 'Pick a model.' };
+
+    const { data: model } = await admin.supabase.from('llm_models').select('supports_temperature').eq('id', modelId).maybeSingle();
+    if (!model) return { error: 'That model no longer exists.' };
+
+    const rawTemp = String(fd.get('temperature') ?? '').trim();
+    const temperature = model.supports_temperature && rawTemp !== '' ? Number(rawTemp) : null;
+    if (temperature !== null && (!Number.isFinite(temperature) || temperature < 0 || temperature > 2)) {
+        return { error: 'Temperature must be between 0 and 2.' };
+    }
+    const rawTokens = String(fd.get('max_tokens') ?? '').trim();
+    const maxTokens = rawTokens === '' ? null : Number(rawTokens);
+    if (maxTokens !== null && (!Number.isInteger(maxTokens) || maxTokens < 1)) {
+        return { error: 'Max tokens must be a positive whole number.' };
+    }
+
+    const values = {
+        name,
+        model_id: modelId,
+        system_prompt: String(fd.get('system_prompt') ?? '').trim() || null,
+        prompt_template: promptTemplate,
+        temperature,
+        max_tokens: maxTokens,
+        output_key: outputKey,
+        term_category: String(fd.get('term_category') ?? '') || null,
+        is_active: fd.get('is_active') === 'on',
+    };
+
+    if (stepId === null) {
+        const { data: last } = await admin.supabase
+            .from('prompt_chain_steps').select('step_order').eq('chain_id', chainId)
+            .order('step_order', { ascending: false }).limit(1).maybeSingle();
+        const { error } = await admin.supabase
+            .from('prompt_chain_steps').insert({ ...values, chain_id: chainId, step_order: (last?.step_order ?? 0) + 1 });
+        if (error) return { error: dbError(error.message, error.code) };
+    } else {
+        const { error } = await admin.supabase.from('prompt_chain_steps').update(values).eq('id', stepId).eq('chain_id', chainId);
+        if (error) return { error: dbError(error.message, error.code) };
+    }
+    revalidatePath(`/chains/${chainId}`);
+    revalidatePath('/');
+    return {};
+}
+
+export async function deleteStep(chainId: number, stepId: number): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    if (!admin) return NOT_ADMIN;
+    const { error } = await admin.supabase.from('prompt_chain_steps').delete().eq('id', stepId).eq('chain_id', chainId);
+    if (error) return { error: error.message };
+    revalidatePath(`/chains/${chainId}`);
+    revalidatePath('/');
+    return {};
+}
+
+// Always sends the full id array in the new order; the RPC handles the unique constraint.
+export async function reorderSteps(chainId: number, stepIds: number[]): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    if (!admin) return NOT_ADMIN;
+    const { error } = await admin.supabase.rpc('reorder_chain_steps', { p_chain_id: chainId, p_step_ids: stepIds });
+    revalidatePath(`/chains/${chainId}`);
+    if (error) return { error: error.message };
+    return {};
+}

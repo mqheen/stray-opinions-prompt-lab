@@ -1,0 +1,81 @@
+import Link from 'next/link';
+import { createClient } from '@/app/lib/supabase/server';
+import { fmtDateTime } from '@/app/lib/format';
+import { DeleteChainButton } from './DeleteChainButton';
+
+type Row = {
+    id: number; slug: string; name: string; is_active: boolean;
+    prompt_chain_steps: { count: number }[];
+    generation_requests: { count: number }[];
+};
+
+export default async function ChainsPage({ searchParams }: PageProps<'/'>) {
+    const sp = await searchParams;
+    const q = typeof sp.q === 'string' ? sp.q.trim() : '';
+    const active = sp.active === 'active' || sp.active === 'inactive' ? sp.active : 'all';
+
+    const supabase = await createClient();
+    let query = supabase
+        .from('prompt_chains')
+        .select('id, slug, name, is_active, prompt_chain_steps(count), generation_requests(count)')
+        .order('name');
+    if (q) query = query.ilike('name', `%${q.replace(/[%,]/g, ' ')}%`);
+    if (active !== 'all') query = query.eq('is_active', active === 'active');
+    const { data, error } = await query.overrideTypes<Row[], { merge: false }>();
+    const chains = data ?? [];
+
+    const lastRuns = await Promise.all(
+        chains.map((c) =>
+            supabase.from('generation_requests').select('started_at').eq('chain_id', c.id)
+                .order('started_at', { ascending: false }).limit(1).maybeSingle()
+        )
+    );
+
+    return (
+        <>
+            <div className="page-head">
+                <h1>Prompt chains</h1>
+                <Link href="/chains/new" className="btn btn-primary">New chain</Link>
+            </div>
+
+            <form className="filters" action="/" method="get" role="search">
+                <input type="search" name="q" defaultValue={q} placeholder="Search by name" aria-label="Search by name" />
+                <select name="active" defaultValue={active} aria-label="Filter by active">
+                    <option value="all">All</option>
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                </select>
+                <button className="btn" type="submit">Filter</button>
+                {(q || active !== 'all') && <Link href="/" className="small">Clear</Link>}
+            </form>
+
+            {error && <p className="error">Couldn&apos;t load chains: {error.message}</p>}
+
+            <div className="card table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th><th>Slug</th><th>Steps</th><th>Active</th><th>Runs</th><th>Last run</th><th />
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {chains.map((c, i) => (
+                            <tr key={c.id} className="link-row">
+                                <td><Link className="row-link" href={`/chains/${c.id}`}>{c.name}</Link></td>
+                                <td className="mono">{c.slug}</td>
+                                <td>{c.prompt_chain_steps[0]?.count ?? 0}</td>
+                                <td><span className={`badge ${c.is_active ? 'badge-ok' : ''}`}>{c.is_active ? 'Active' : 'Inactive'}</span></td>
+                                <td>{c.generation_requests[0]?.count ?? 0}</td>
+                                <td>{fmtDateTime(lastRuns[i].data?.started_at)}</td>
+                                <td><DeleteChainButton id={c.id} name={c.name} /></td>
+                            </tr>
+                        ))}
+                        {!chains.length && (
+                            <tr><td colSpan={7} className="muted">No chains match.</td></tr>
+                        )}
+                    </tbody>
+                </table>
+            </div>
+        </>
+    );
+}
