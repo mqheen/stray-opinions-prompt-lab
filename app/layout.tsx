@@ -1,17 +1,11 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Nunito_Sans } from "next/font/google";
+import { Bricolage_Grotesque, JetBrains_Mono, Nunito_Sans } from "next/font/google";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["600", "800"],
-});
-
-const sans = Nunito_Sans({
-  variable: "--font-sans",
-  subsets: ["latin"],
-});
+// Same families and weights as humor-project; the mono face is only for prompts and slugs.
+const display = Bricolage_Grotesque({ subsets: ["latin"], weight: "800", variable: "--font-display" });
+const body = Nunito_Sans({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-body" });
+const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
   title: "Bodega Chains",
@@ -24,7 +18,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t!==
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

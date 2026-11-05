@@ -75,7 +75,7 @@ export default async function ChainsPage({ searchParams }: PageProps<'/'>) {
                                 <h2><Link href={`/chains/${c.id}`}>{c.name}</Link></h2>
                                 {isProtectedSlug(c.slug) && <span className="badge badge-warn">Live</span>}
                                 <span className="spacer" />
-                                <span className={`badge ${c.is_active ? 'badge-ok' : ''}`}>{c.is_active ? 'Active' : 'Inactive'}</span>
+                                <span className={`badge ${c.is_active ? 'badge-ok' : 'badge-off'}`}>{c.is_active ? 'Active' : 'Inactive'}</span>
                             </div>
                             <p className="slug">{c.slug}</p>
                             <div className="dots" role="img" aria-label={`${stepCount} steps`}>

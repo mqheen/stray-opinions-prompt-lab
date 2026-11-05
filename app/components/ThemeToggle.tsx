@@ -56,9 +56,9 @@ export function ThemeToggle() {
     }
 
     return (
-        <div className="seg" role="group" aria-label="Theme">
+        <div className="chips" role="group" aria-label="Theme">
             {OPTIONS.map((o) => (
-                <button key={o.value} type="button" aria-pressed={pref === o.value} aria-label={o.label} title={o.label} onClick={() => choose(o.value)}>
+                <button key={o.value} type="button" className="chip" aria-pressed={pref === o.value} aria-label={o.label} title={o.label} onClick={() => choose(o.value)}>
                     {ICONS[o.value]}
                 </button>
             ))}

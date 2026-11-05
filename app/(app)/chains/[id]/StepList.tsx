@@ -10,6 +10,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Highlight } from '@/app/components/Highlight';
+import PawIcon from '@/app/components/PawIcon';
 import { deleteStep, reorderSteps } from '../../actions';
 import { useRunInputs } from '../../RunInputs';
 import { StepForm } from './StepForm';
@@ -175,7 +176,7 @@ function StepCard({ chainId, step, index, activeIndex, last, selected, onSelect,
             className={`card step${step.is_active ? '' : ' inactive'}${isDragging ? ' dragging' : ''}${selected ? ' selected' : ''}`}
             style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 5 : undefined, position: 'relative' }}
         >
-            <div className={`step-num ${nodeState}`} aria-label={`Step ${index + 1}${nodeState ? `, ${nodeState}` : ''}`}>{index + 1}</div>
+            <div className={`step-num ${nodeState}`} aria-label={`Step ${index + 1}${nodeState ? `, ${nodeState}` : ''}`}><PawIcon size={34} /><span>{index + 1}</span></div>
             <div>
                 <div className="row">
                     <h3>{step.name}</h3>
