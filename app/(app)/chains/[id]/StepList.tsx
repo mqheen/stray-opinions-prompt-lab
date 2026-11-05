@@ -9,6 +9,7 @@ import {
     SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Highlight } from '@/app/components/Highlight';
 import { deleteStep, reorderSteps } from '../../actions';
 import { useRunInputs } from '../../RunInputs';
 import { StepForm } from './StepForm';
@@ -102,15 +103,18 @@ export function StepList({ chainId, steps, models, categories }: Props) {
                 </div>
             )}
 
+            <div className={items.length ? 'rail' : undefined}>
             <DndContext id={`steps-${chainId}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
                 <SortableContext items={items.map((s) => s.id)} strategy={verticalListSortingStrategy}>
                     {items.map((s, i) => (
-                        <StepCard key={s.id} chainId={chainId} step={s} index={i} last={i === items.length - 1}
+                        <StepCard key={s.id} chainId={chainId} step={s} index={i}
+                            activeIndex={items.filter((x) => x.is_active).findIndex((x) => x.id === s.id)} last={i === items.length - 1}
                             selected={s.id === selectedId} onSelect={() => setSelectedId(s.id)}
                             onEdit={() => setEditing(s)} onDelete={() => remove(s)} onMove={(d) => move(i, i + d)} />
                     ))}
                 </SortableContext>
             </DndContext>
+            </div>
 
             {editing && (
                 <StepForm
@@ -127,17 +131,21 @@ export function StepList({ chainId, steps, models, categories }: Props) {
     );
 }
 
-function StepCard({ chainId, step, index, last, selected, onSelect, onEdit, onDelete, onMove }: {
-    chainId: number; step: Step; index: number; last: boolean; selected: boolean;
+function StepCard({ chainId, step, index, activeIndex, last, selected, onSelect, onEdit, onDelete, onMove }: {
+    chainId: number; step: Step; index: number; activeIndex: number; last: boolean; selected: boolean;
     onSelect: () => void; onEdit: () => void; onDelete: () => void; onMove: (delta: number) => void;
 }) {
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
     const router = useRouter();
     const inputs = useRunInputs();
+    // Run progress is positional over the active steps, which is the order the runner uses.
+    const activeSteps = inputs.steps;
     const [open, setOpen] = useState(false);
     const [testing, setTesting] = useState(false);
     const [test, setTest] = useState<TestResult | null>(null);
     const model = step.llm_models;
+    const run = activeIndex >= 0 ? activeSteps[activeIndex]?.status : undefined;
+    const nodeState = run === 'running' || run === 'done' || run === 'failed' ? run : '';
 
     async function runTest() {
         setTesting(true);
@@ -167,7 +175,7 @@ function StepCard({ chainId, step, index, last, selected, onSelect, onEdit, onDe
             className={`card step${step.is_active ? '' : ' inactive'}${isDragging ? ' dragging' : ''}${selected ? ' selected' : ''}`}
             style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 5 : undefined, position: 'relative' }}
         >
-            <div className="step-num" aria-label={`Step ${index + 1}`}>{index + 1}</div>
+            <div className={`step-num ${nodeState}`} aria-label={`Step ${index + 1}${nodeState ? `, ${nodeState}` : ''}`}>{index + 1}</div>
             <div>
                 <div className="row">
                     <h3>{step.name}</h3>
@@ -181,7 +189,7 @@ function StepCard({ chainId, step, index, last, selected, onSelect, onEdit, onDe
                     <span className="badge mono">→ {step.output_key}</span>
                     <span className="badge">temp {model && !model.supports_temperature ? 'n/a' : step.temperature ?? 'default'}</span>
                 </div>
-                <pre className={`preview mono${open ? ' open' : ''}`}>{step.prompt_template}</pre>
+                <pre className={`preview mono${open ? ' open' : ''}`}><Highlight text={step.prompt_template} /></pre>
                 <div className="row" style={{ marginTop: '0.5rem' }}>
                     <button type="button" className="btn btn-sm" onClick={() => setOpen(!open)} aria-expanded={open}>
                         {open ? 'Collapse' : 'Expand'}

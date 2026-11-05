@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/app/lib/supabase/client';
 import { NEIGHBORHOODS } from '@/app/lib/nyc';
+import { StatusPill } from '@/app/components/StatusPill';
 import { useRunInputs } from '../../RunInputs';
 
-type StepState = { name: string; status: 'pending' | 'running' | 'done' | 'failed' | 'skipped'; text?: string | null; latencyMs?: number; promptTokens?: number | null; completionTokens?: number | null; error?: string | null };
 type Event =
     | { type: 'start'; requestId: number; steps: string[] }
     | { type: 'begin'; index: number; name: string }
@@ -18,13 +18,12 @@ const isUrl = (s: string | null | undefined) => !!s && /^https?:\/\/\S+$/.test(s
 
 export function RunPanel({ chainId, usesImage }: { chainId: number; usesImage: boolean }) {
     const router = useRouter();
-    const { neighborhood, setNeighborhood, vibe, setVibe, imageUrl, setImageUrl } = useRunInputs();
+    const { steps, setSteps, neighborhood, setNeighborhood, vibe, setVibe, imageUrl, setImageUrl } = useRunInputs();
     const [lastInputs, setLastInputs] = useState<{ neighborhood: string; vibe: string; imageUrl: string; saveDraft: boolean } | null>(null);
     const [copied, setCopied] = useState(false);
     const [saveDraft, setSaveDraft] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [running, setRunning] = useState(false);
-    const [steps, setSteps] = useState<StepState[]>([]);
     const [outcome, setOutcome] = useState<{ ok: boolean; message: string; generationId?: number | null } | null>(null);
 
     async function upload(file: File) {
@@ -145,7 +144,7 @@ export function RunPanel({ chainId, usesImage }: { chainId: number; usesImage: b
                     {steps.map((s, i) => (
                         <li key={i} className={`run-step ${s.status}`}>
                             <p><b>{i + 1}. {s.name}</b>{' '}
-                                <span className="badge">{s.status === 'running' ? 'running…' : s.status}</span>{' '}
+                                <StatusPill status={s.status} />{' '}
                                 {s.latencyMs !== undefined && (
                                     <span className="muted small">
                                         {(s.latencyMs / 1000).toFixed(1)} s

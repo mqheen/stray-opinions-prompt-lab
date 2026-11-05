@@ -1,12 +1,11 @@
 import Link from 'next/link';
+import { StatusPill } from '@/app/components/StatusPill';
 import { fmtDateTime, fmtDuration, fullName } from '@/app/lib/format';
 import type { RunRow } from '@/app/lib/types';
 
 // Where cats are managed (bodega-admin).
 // In production set it to the admin app's Vercel domain.
 const ADMIN_URL = (process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001').replace(/\/$/, '');
-
-const STATUS_BADGE: Record<string, string> = { succeeded: 'badge-ok', failed: 'badge-bad', running: 'badge-warn' };
 
 export function RunsList({ runs, showChain }: { runs: RunRow[]; showChain?: boolean }) {
     if (!runs.length) {
@@ -27,7 +26,7 @@ export function RunsList({ runs, showChain }: { runs: RunRow[]; showChain?: bool
                         <summary>
                             <span className="row" style={{ display: 'inline-flex' }}>
                                 <span>{fmtDateTime(r.started_at)}</span>
-                                <span className={`badge ${STATUS_BADGE[r.status] ?? ''}`}>{r.status}</span>
+                                <StatusPill status={r.status} />
                                 <span className="muted small">{fmtDuration(r.duration_ms)}</span>
                                 {r.inputs?.note === 'step_test' && <span className="badge">step test</span>}
                                 <span className="muted small">by {fullName(r.profiles)}</span>

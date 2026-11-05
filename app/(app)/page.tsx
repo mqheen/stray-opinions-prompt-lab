@@ -66,38 +66,34 @@ export default async function ChainsPage({ searchParams }: PageProps<'/'>) {
                     </span>
                 </div>
             ) : (
-            <div className="card table-wrap">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Name</th><th>Slug</th><th>Steps</th><th>Active</th><th>Runs</th><th>Last run</th><th />
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {chains.map((c, i) => (
-                            <tr key={c.id} className="link-row">
-                                <td>
-                                    <Link className="row-link" href={`/chains/${c.id}`}>{c.name}</Link>{' '}
-                                    {isProtectedSlug(c.slug) && <span className="badge badge-warn">Live</span>}
-                                </td>
-                                <td className="mono">{c.slug}</td>
-                                <td>{c.prompt_chain_steps[0]?.count ?? 0}</td>
-                                <td><span className={`badge ${c.is_active ? 'badge-ok' : ''}`}>{c.is_active ? 'Active' : 'Inactive'}</span></td>
-                                <td>{c.generation_requests[0]?.count ?? 0}</td>
-                                <td>{fmtDateTime(lastRuns[i].data?.started_at)}</td>
-                                <td>
-                                    <span className="row">
-                                        <DuplicateChainButton id={c.id} />
-                                        <DeleteChainButton id={c.id} name={c.name} locked={isProtectedSlug(c.slug)} />
-                                    </span>
-                                </td>
-                            </tr>
-                        ))}
-                        {!chains.length && (
-                            <tr><td colSpan={7} className="muted">No chains match.</td></tr>
-                        )}
-                    </tbody>
-                </table>
+            <div className="chain-grid">
+                {chains.map((c, i) => {
+                    const stepCount = c.prompt_chain_steps[0]?.count ?? 0;
+                    return (
+                        <article key={c.id} className="card chain-card">
+                            <div className="row">
+                                <h2><Link href={`/chains/${c.id}`}>{c.name}</Link></h2>
+                                {isProtectedSlug(c.slug) && <span className="badge badge-warn">Live</span>}
+                                <span className="spacer" />
+                                <span className={`badge ${c.is_active ? 'badge-ok' : ''}`}>{c.is_active ? 'Active' : 'Inactive'}</span>
+                            </div>
+                            <p className="slug">{c.slug}</p>
+                            <div className="dots" role="img" aria-label={`${stepCount} steps`}>
+                                {Array.from({ length: Math.min(stepCount, 12) }, (_, n) => <span key={n} className="dot">{n + 1}</span>)}
+                                {stepCount > 12 && <span className="muted small">+{stepCount - 12}</span>}
+                                {stepCount === 0 && <span className="muted small">No steps</span>}
+                            </div>
+                            <p className="muted small">
+                                {c.generation_requests[0]?.count ?? 0} runs · last run {fmtDateTime(lastRuns[i].data?.started_at)}
+                            </p>
+                            <span className="row">
+                                <DuplicateChainButton id={c.id} />
+                                <DeleteChainButton id={c.id} name={c.name} locked={isProtectedSlug(c.slug)} />
+                            </span>
+                        </article>
+                    );
+                })}
+                {!chains.length && <p className="card muted">No chains match.</p>}
             </div>
             )}
         </>
