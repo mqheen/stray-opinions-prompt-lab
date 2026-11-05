@@ -186,9 +186,18 @@ export async function createTemplateChain(): Promise<ActionResult & { warning?: 
     const { data: models } = await supabase
         .from('llm_models').select('id, kind, is_active, display_name, model_id').in('kind', ['vision', 'text']).order('id');
     const pick = (kind: string) => models?.find((m) => m.kind === kind && m.is_active) ?? models?.find((m) => m.kind === kind);
-    const vision = pick('vision');
     const text = pick('text');
-    if (!vision || !text) return { error: 'Needs one vision model and one text model in llm_models.' };
+    if (!text) return { error: 'Needs an active text model in llm_models.' };
+
+    // Step 1 reuses whatever model spot_a_cat's first step uses right now (looked up at click time).
+    const { data: spot } = await supabase
+        .from('prompt_chains')
+        .select('prompt_chain_steps(step_order, model_id, llm_models(id, display_name, model_id, is_active))')
+        .eq('slug', 'spot_a_cat').maybeSingle();
+    type SpotStep = { step_order: number; model_id: number | null; llm_models: { id: number; display_name: string | null; model_id: string; is_active: boolean } | null };
+    const first = ((spot?.prompt_chain_steps ?? []) as unknown as SpotStep[]).sort((a, b) => a.step_order - b.step_order)[0];
+    const vision = first?.llm_models;
+    if (!vision) return { error: 'Couldn’t find spot_a_cat’s first step or its model, so there is no model to copy for step 1.' };
 
     const { data: chain, error } = await supabase.from('prompt_chains')
         .insert({
