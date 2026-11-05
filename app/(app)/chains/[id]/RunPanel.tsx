@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/app/lib/supabase/client';
 import { NEIGHBORHOODS } from '@/app/lib/nyc';
+import { useRunInputs } from '../../RunInputs';
 
-type StepState = { name: string; status: 'pending' | 'running' | 'done' | 'failed'; text?: string | null; latencyMs?: number; error?: string | null };
+type StepState = { name: string; status: 'pending' | 'running' | 'done' | 'failed' | 'skipped'; text?: string | null; latencyMs?: number; promptTokens?: number | null; completionTokens?: number | null; error?: string | null };
 type Event =
     | { type: 'start'; requestId: number; steps: string[] }
     | { type: 'begin'; index: number; name: string }
-    | { type: 'log'; index: number; text: string | null; latencyMs: number; error: string | null }
+    | { type: 'log'; index: number; text: string | null; latencyMs: number; promptTokens: number | null; completionTokens: number | null; error: string | null }
     | { type: 'done'; outputs: Record<string, string>; generationId: number | null; note: string | null }
     | { type: 'error'; error: string; detail: string | null };
 
@@ -17,9 +18,9 @@ const isUrl = (s: string | null | undefined) => !!s && /^https?:\/\/\S+$/.test(s
 
 export function RunPanel({ chainId, usesImage }: { chainId: number; usesImage: boolean }) {
     const router = useRouter();
-    const [neighborhood, setNeighborhood] = useState<string>(NEIGHBORHOODS[0]);
-    const [vibe, setVibe] = useState('');
-    const [imageUrl, setImageUrl] = useState('');
+    const { neighborhood, setNeighborhood, vibe, setVibe, imageUrl, setImageUrl } = useRunInputs();
+    const [lastInputs, setLastInputs] = useState<{ neighborhood: string; vibe: string; imageUrl: string; saveDraft: boolean } | null>(null);
+    const [copied, setCopied] = useState(false);
     const [saveDraft, setSaveDraft] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [running, setRunning] = useState(false);
@@ -43,16 +44,20 @@ export function RunPanel({ chainId, usesImage }: { chainId: number; usesImage: b
         else if (ev.type === 'begin') setSteps((s) => s.map((x, i) => (i === ev.index ? { ...x, status: 'running' } : x)));
         else if (ev.type === 'log') {
             setSteps((s) => s.map((x, i) => i === ev.index
-                ? { ...x, status: ev.error ? 'failed' : 'done', text: ev.text, latencyMs: ev.latencyMs, error: ev.error }
+                ? { ...x, status: ev.error ? 'failed' : 'done', text: ev.text, latencyMs: ev.latencyMs, promptTokens: ev.promptTokens, completionTokens: ev.completionTokens, error: ev.error }
                 : x));
         } else if (ev.type === 'done') {
             setOutcome({ ok: true, message: ev.note ?? 'Run succeeded.', generationId: ev.generationId });
         } else if (ev.type === 'error') {
+            // Keep finished steps as they are; mark the one that was running as failed and the rest as skipped.
+            setSteps((s) => s.map((x) => x.status === 'running' ? { ...x, status: 'failed', error: x.error ?? ev.error }
+                : x.status === 'pending' ? { ...x, status: 'skipped' } : x));
             setOutcome({ ok: false, message: ev.detail ? `${ev.error} ${ev.detail.slice(0, 300)}` : ev.error });
         }
     }
 
-    async function run() {
+    async function run(inputs = { neighborhood, vibe, imageUrl: usesImage ? imageUrl : '', saveDraft }) {
+        setLastInputs(inputs);
         setRunning(true);
         setOutcome(null);
         setSteps([]);
@@ -60,7 +65,7 @@ export function RunPanel({ chainId, usesImage }: { chainId: number; usesImage: b
             const res = await fetch(`/api/chains/${chainId}/run`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ neighborhood, vibe, imageUrl: usesImage ? imageUrl : '', saveDraft }),
+                body: JSON.stringify(inputs),
             });
             if (!res.ok || !res.body) {
                 const body = (await res.json().catch(() => ({}))) as { error?: string };
@@ -83,6 +88,17 @@ export function RunPanel({ chainId, usesImage }: { chainId: number; usesImage: b
         } finally {
             setRunning(false);
             router.refresh(); // updates "Recent runs"
+        }
+    }
+
+    async function copyOutputs() {
+        const text = steps.filter((s) => s.text).map((s, i) => `${i + 1}. ${s.name}\n${s.text}`).join('\n\n');
+        try {
+            await navigator.clipboard.writeText(text);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+        } catch {
+            setOutcome({ ok: false, message: 'Couldn’t copy to the clipboard.' });
         }
     }
 
@@ -113,9 +129,15 @@ export function RunPanel({ chainId, usesImage }: { chainId: number; usesImage: b
                 <input type="checkbox" checked={saveDraft} onChange={(e) => setSaveDraft(e.target.checked)} /> Save result as a draft cat
             </label>
             <div className="row">
-                <button className="btn btn-primary" type="button" onClick={run} disabled={running || uploading}>
+                <button className="btn btn-primary" type="button" onClick={() => run()} disabled={running || uploading}>
                     {running ? 'Running…' : 'Run'}
                 </button>
+                {lastInputs && !running && (
+                    <button className="btn" type="button" onClick={() => run(lastInputs)}>Run again with same inputs</button>
+                )}
+                {steps.some((s) => s.text) && (
+                    <button className="btn" type="button" onClick={copyOutputs}>{copied ? 'Copied' : 'Copy outputs'}</button>
+                )}
             </div>
 
             {steps.length > 0 && (
@@ -124,13 +146,18 @@ export function RunPanel({ chainId, usesImage }: { chainId: number; usesImage: b
                         <li key={i} className={`run-step ${s.status}`}>
                             <p><b>{i + 1}. {s.name}</b>{' '}
                                 <span className="badge">{s.status === 'running' ? 'running…' : s.status}</span>{' '}
-                                {s.latencyMs !== undefined && <span className="muted small">{(s.latencyMs / 1000).toFixed(1)} s</span>}
+                                {s.latencyMs !== undefined && (
+                                    <span className="muted small">
+                                        {(s.latencyMs / 1000).toFixed(1)} s
+                                        {(s.promptTokens != null || s.completionTokens != null) && ` · ${s.promptTokens ?? '?'} in / ${s.completionTokens ?? '?'} out`}
+                                    </span>
+                                )}
                             </p>
                             {isUrl(s.text) ? (
                                 // eslint-disable-next-line @next/next/no-img-element
                                 <img className="run-img" src={s.text!.trim()} alt={`Output of ${s.name}`} />
                             ) : s.text ? <pre className="pre mono">{s.text}</pre> : null}
-                            {s.error && <p className="error small">{s.error}</p>}
+                            {s.error && <p className="error-box" role="alert">{s.error}</p>}
                         </li>
                     ))}
                 </ol>

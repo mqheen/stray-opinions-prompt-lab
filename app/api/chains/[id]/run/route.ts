@@ -1,5 +1,5 @@
 import { requireAdmin } from '@/app/lib/auth';
-import { loadChainSteps } from '@/app/lib/chain-run';
+import { imageProblem, loadChainSteps } from '@/app/lib/chain-run';
 import { TEXT_LIMITS } from '@/app/lib/nyc';
 import { fitText, makeResponseLogger, runSteps, type StepLog } from '@/app/lib/pipeline';
 
@@ -8,7 +8,7 @@ export const maxDuration = 300;
 type Body = { neighborhood?: string; vibe?: string; imageUrl?: string; saveDraft?: boolean };
 
 // Streams newline-delimited JSON events:
-//   start {requestId, steps[]} · begin {index, name} · log {index, text, latencyMs, error}
+//   start {requestId, steps[]} · begin {index, name} · log {index, text, latencyMs, promptTokens, completionTokens, error}
 //   done {outputs, generationId, note} · error {error, detail}
 export async function POST(request: Request, ctx: RouteContext<'/api/chains/[id]/run'>) {
     const admin = await requireAdmin();
@@ -26,6 +26,8 @@ export async function POST(request: Request, ctx: RouteContext<'/api/chains/[id]
     const loaded = await loadChainSteps(supabase, chainId);
     if ('error' in loaded) return Response.json({ error: loaded.error }, { status: 422 });
     const { steps } = loaded;
+    const missingImage = imageProblem(steps, imageUrl);
+    if (missingImage) return Response.json({ error: missingImage }, { status: 422 });
 
     const kind = imageUrl ? 'spotted' : 'generated';
     const started = Date.now();
@@ -69,6 +71,8 @@ export async function POST(request: Request, ctx: RouteContext<'/api/chains/[id]
                     type: 'log', index,
                     text: entry.text ?? null,
                     latencyMs: entry.call.latencyMs,
+                    promptTokens: entry.usage?.prompt_tokens ?? null,
+                    completionTokens: entry.usage?.completion_tokens ?? null,
                     error: entry.call.ok ? null : entry.call.detail.slice(0, 1000),
                 });
             };

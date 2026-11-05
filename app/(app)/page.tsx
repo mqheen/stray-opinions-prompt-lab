@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { createClient } from '@/app/lib/supabase/server';
-import { fmtDateTime } from '@/app/lib/format';
+import { fmtDateTime, isProtectedSlug } from '@/app/lib/format';
 import { DeleteChainButton } from './DeleteChainButton';
+import { DuplicateChainButton } from './DuplicateChainButton';
+import { TemplateButton } from './TemplateButton';
 
 type Row = {
     id: number; slug: string; name: string; is_active: boolean;
@@ -35,7 +37,10 @@ export default async function ChainsPage({ searchParams }: PageProps<'/'>) {
         <>
             <div className="page-head">
                 <h1>Prompt chains</h1>
-                <Link href="/chains/new" className="btn btn-primary">New chain</Link>
+                <span className="row">
+                    <TemplateButton />
+                    <Link href="/chains/new" className="btn btn-primary">New chain</Link>
+                </span>
             </div>
 
             <form className="filters" action="/" method="get" role="search">
@@ -51,6 +56,16 @@ export default async function ChainsPage({ searchParams }: PageProps<'/'>) {
 
             {error && <p className="error">Couldn&apos;t load chains: {error.message}</p>}
 
+            {!chains.length && !error && !q && active === 'all' ? (
+                <div className="card empty">
+                    <h2>No chains yet</h2>
+                    <p className="muted">A chain is an ordered list of prompt steps. Start from the photo-captions example, or build your own.</p>
+                    <span className="row">
+                        <TemplateButton primary />
+                        <Link href="/chains/new" className="btn">New chain</Link>
+                    </span>
+                </div>
+            ) : (
             <div className="card table-wrap">
                 <table>
                     <thead>
@@ -61,13 +76,21 @@ export default async function ChainsPage({ searchParams }: PageProps<'/'>) {
                     <tbody>
                         {chains.map((c, i) => (
                             <tr key={c.id} className="link-row">
-                                <td><Link className="row-link" href={`/chains/${c.id}`}>{c.name}</Link></td>
+                                <td>
+                                    <Link className="row-link" href={`/chains/${c.id}`}>{c.name}</Link>{' '}
+                                    {isProtectedSlug(c.slug) && <span className="badge badge-warn">Live</span>}
+                                </td>
                                 <td className="mono">{c.slug}</td>
                                 <td>{c.prompt_chain_steps[0]?.count ?? 0}</td>
                                 <td><span className={`badge ${c.is_active ? 'badge-ok' : ''}`}>{c.is_active ? 'Active' : 'Inactive'}</span></td>
                                 <td>{c.generation_requests[0]?.count ?? 0}</td>
                                 <td>{fmtDateTime(lastRuns[i].data?.started_at)}</td>
-                                <td><DeleteChainButton id={c.id} name={c.name} /></td>
+                                <td>
+                                    <span className="row">
+                                        <DuplicateChainButton id={c.id} />
+                                        <DeleteChainButton id={c.id} name={c.name} locked={isProtectedSlug(c.slug)} />
+                                    </span>
+                                </td>
                             </tr>
                         ))}
                         {!chains.length && (
@@ -76,6 +99,7 @@ export default async function ChainsPage({ searchParams }: PageProps<'/'>) {
                     </tbody>
                 </table>
             </div>
+            )}
         </>
     );
 }

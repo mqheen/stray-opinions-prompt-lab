@@ -1,11 +1,14 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { createClient } from '@/app/lib/supabase/server';
-import { IMAGE_PLACEHOLDER } from '@/app/lib/format';
-import { RUN_SELECT, type Chain, type Model, type RunRow, type Step } from '@/app/lib/types';
+import { isProtectedSlug, needsImage } from '@/app/lib/format';
+import type { Chain, Model, Step } from '@/app/lib/types';
 import { ChainForm } from '../ChainForm';
 import { DeleteChainButton } from '../../DeleteChainButton';
-import { RunsList } from '../../RunsList';
+import { DuplicateChainButton } from '../../DuplicateChainButton';
+import { RunInputsProvider } from '../../RunInputs';
+import { RunHistory, RunHistorySkeleton } from './RunHistory';
 import { StepList } from './StepList';
 import { RunPanel } from './RunPanel';
 
@@ -15,7 +18,7 @@ export default async function ChainPage({ params }: PageProps<'/chains/[id]'>) {
     const chainId = Number(id);
 
     const supabase = await createClient();
-    const [chainRes, stepsRes, modelsRes, termsRes, runsRes] = await Promise.all([
+    const [chainRes, stepsRes, modelsRes, termsRes] = await Promise.all([
         supabase.from('prompt_chains').select('id, slug, name, description, is_active').eq('id', chainId).maybeSingle<Chain>(),
         supabase.from('prompt_chain_steps')
             .select('*, llm_models(display_name, model_id, supports_temperature, kind)')
@@ -24,8 +27,6 @@ export default async function ChainPage({ params }: PageProps<'/chains/[id]'>) {
             .select('id, model_id, display_name, kind, supports_temperature, is_active, llm_providers(id, name, is_active)')
             .order('display_name').overrideTypes<Model[], { merge: false }>(),
         supabase.from('terms').select('category'),
-        supabase.from('generation_requests').select(RUN_SELECT).eq('chain_id', chainId)
-            .order('started_at', { ascending: false }).limit(20).overrideTypes<RunRow[], { merge: false }>(),
     ]);
 
     const chain = chainRes.data;
@@ -33,7 +34,7 @@ export default async function ChainPage({ params }: PageProps<'/chains/[id]'>) {
     const steps = stepsRes.data ?? [];
     const categories = [...new Set((termsRes.data ?? []).map((t) => t.category))].sort();
     // A vision model attaches the photo even if the template never mentions {{image_url}}.
-    const usesImage = steps.some((s) => s.is_active && (IMAGE_PLACEHOLDER.test(s.prompt_template) || s.llm_models?.kind === 'vision'));
+    const usesImage = steps.some((s) => s.is_active && needsImage(s));
 
     return (
         <>
@@ -42,24 +43,34 @@ export default async function ChainPage({ params }: PageProps<'/chains/[id]'>) {
                     <p className="small"><Link href="/">← All chains</Link></p>
                     <h1>{chain.name}</h1>
                 </div>
-                <DeleteChainButton id={chain.id} name={chain.name} redirectTo="/" />
+                <span className="row">
+                    <DuplicateChainButton id={chain.id} />
+                    <DeleteChainButton id={chain.id} name={chain.name} redirectTo="/" locked={isProtectedSlug(chain.slug)} />
+                </span>
             </div>
+
+            {isProtectedSlug(chain.slug) && (
+                <p className="banner" role="note">
+                    <b>Live in production.</b> The apps read this chain, so edits here change what real users get. It can&apos;t be deleted from this tool.
+                </p>
+            )}
 
             <details className="card">
                 <summary>Chain settings</summary>
                 <div style={{ marginTop: '0.75rem' }}><ChainForm chain={chain} /></div>
             </details>
 
+            <RunInputsProvider>
             <div className="split">
                 <StepList chainId={chain.id} steps={steps} models={modelsRes.data ?? []} categories={categories} />
                 <div className="stack">
                     <RunPanel chainId={chain.id} usesImage={usesImage} />
-                    <section className="stack" aria-labelledby="recent-h">
-                        <h2 id="recent-h">Recent runs</h2>
-                        <RunsList runs={runsRes.data ?? []} />
-                    </section>
+                    <Suspense fallback={<RunHistorySkeleton />}>
+                        <RunHistory chainId={chain.id} />
+                    </Suspense>
                 </div>
             </div>
+            </RunInputsProvider>
         </>
     );
 }

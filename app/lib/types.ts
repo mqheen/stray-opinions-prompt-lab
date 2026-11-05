@@ -54,3 +54,21 @@ export type RunRow = {
 export const RUN_SELECT = `id, kind, status, error, started_at, duration_ms, generation_id, inputs, chain_id,
     prompt_chains(name), profiles(first_name, last_name), generations(id, cat_name, is_published),
     llm_responses(id, step_id, prompt_sent, response_text, latency_ms, error, created_at, prompt_chain_steps(name, step_order))`;
+
+export const MEDIA_SELECT = `id, started_at, generation_id,
+    generations(id, image_url),
+    llm_responses(id, step_id, response_text, created_at, prompt_chain_steps(name, output_key, step_order))`;
+
+export type MediaRun = {
+    id: number;
+    started_at: string;
+    generation_id: number | null;
+    generations: { id: number; image_url: string } | null;
+    llm_responses: {
+        id: number;
+        step_id: number | null;
+        response_text: string | null;
+        created_at: string;
+        prompt_chain_steps: { name: string; output_key: string; step_order: number } | null;
+    }[];
+};

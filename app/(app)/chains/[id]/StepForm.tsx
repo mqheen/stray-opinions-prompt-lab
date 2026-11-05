@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { saveStep } from '../../actions';
+import { availablePlaceholders, validatePlaceholders } from '@/app/lib/placeholders';
 import type { Model, Step } from '@/app/lib/types';
 
 type Props = {
@@ -9,11 +10,15 @@ type Props = {
     step: Step | null; // null = create
     models: Model[];
     categories: string[];
+    steps: Step[]; // every step in the chain, in order
     onClose: () => void;
 };
 
-export function StepForm({ chainId, step, models, categories, onClose }: Props) {
+export function StepForm({ chainId, step, models, categories, steps, onClose }: Props) {
     const [modelId, setModelId] = useState<number | ''>(step?.model_id ?? models[0]?.id ?? '');
+    const [template, setTemplate] = useState(step?.prompt_template ?? '');
+    const [system, setSystem] = useState(step?.system_prompt ?? '');
+    const [category, setCategory] = useState(step?.term_category ?? '');
     const [error, setError] = useState<string | null>(null);
     const [pending, start] = useTransition();
 
@@ -24,6 +29,10 @@ export function StepForm({ chainId, step, models, categories, onClose }: Props) 
         const key = m.llm_providers?.name ?? 'Unknown provider';
         groups.set(key, [...(groups.get(key) ?? []), m]);
     }
+    // Only steps before this one feed it; a new step goes last, so every step is earlier.
+    const earlier = step ? steps.filter((s) => s.step_order < step.step_order) : steps;
+    const available = availablePlaceholders(earlier);
+    const warnings = validatePlaceholders({ texts: [template, system], earlier, hasTermCategory: Boolean(category) });
     const selected = models.find((m) => m.id === modelId);
     const tempLocked = selected ? !selected.supports_temperature : false;
 
@@ -72,16 +81,16 @@ export function StepForm({ chainId, step, models, categories, onClose }: Props) 
                 </label>
 
                 <label className="field">System prompt
-                    <textarea name="system_prompt" rows={3} defaultValue={step?.system_prompt ?? ''} />
+                    <textarea name="system_prompt" rows={3} value={system} onChange={(e) => setSystem(e.target.value)} />
                 </label>
 
                 <label className="field">Prompt template
-                    <textarea className="mono" name="prompt_template" required defaultValue={step?.prompt_template ?? ''} />
+                    <textarea className="mono" name="prompt_template" required value={template} onChange={(e) => setTemplate(e.target.value)} />
                     <span className="hint">
-                        Placeholders: <code>{'{{neighborhood}}'}</code> <code>{'{{vibe}}'}</code> <code>{'{{image_url}}'}</code>{' '}
-                        <code>{'{{tone}}'}</code> <code>{'{{prev.<output_key>}}'}</code> <code>{'{{examples.bio}}'}</code>{' '}
-                        <code>{'{{examples.tip}}'}</code>
+                        Available here:{' '}
+                        {available.map((p) => <code key={p} style={{ marginRight: '0.4rem' }}>{`{{${p}}}`}</code>)}
                     </span>
+                    {warnings.map((w) => <span key={w} className="warn-line" role="status">⚠ {w}</span>)}
                 </label>
 
                 <div className="grid-2">
@@ -96,7 +105,7 @@ export function StepForm({ chainId, step, models, categories, onClose }: Props) 
                 </div>
 
                 <label className="field">Term category
-                    <select name="term_category" defaultValue={step?.term_category ?? ''}>
+                    <select name="term_category" value={category} onChange={(e) => setCategory(e.target.value)}>
                         <option value="">None</option>
                         {categories.map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>

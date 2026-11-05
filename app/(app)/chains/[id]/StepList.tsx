@@ -1,6 +1,7 @@
 'use client';
 
-import { useOptimistic, useState, useTransition } from 'react';
+import { useEffect, useOptimistic, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import {
     DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent,
 } from '@dnd-kit/core';
@@ -9,14 +10,22 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { deleteStep, reorderSteps } from '../../actions';
+import { useRunInputs } from '../../RunInputs';
 import { StepForm } from './StepForm';
 import type { Model, Step } from '@/app/lib/types';
 
 type Props = { chainId: number; steps: Step[]; models: Model[]; categories: string[] };
 
+type TestResult = {
+    ok: boolean; error: string | null;
+    result: { text: string | null; latencyMs: number; error: string | null; promptTokens: number | null; completionTokens: number | null } | null;
+    seeded: string[]; blanks: string[];
+};
+
 export function StepList({ chainId, steps, models, categories }: Props) {
     const [items, setItems] = useOptimistic(steps, (_current, next: Step[]) => next);
     const [editing, setEditing] = useState<Step | 'new' | null>(null);
+    const [selectedId, setSelectedId] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [, start] = useTransition();
 
@@ -50,6 +59,35 @@ export function StepList({ chainId, steps, models, categories }: Props) {
         });
     }
 
+    // Keyboard: j/k select, Enter edits, Cmd/Ctrl+Up/Down moves the selected step.
+    useEffect(() => {
+        function onKey(e: KeyboardEvent) {
+            if (editing || e.defaultPrevented) return;
+            const el = e.target as HTMLElement | null;
+            if (el?.closest('input, textarea, select, dialog, [contenteditable="true"]')) return;
+            const index = items.findIndex((s) => s.id === selectedId);
+
+            if ((e.metaKey || e.ctrlKey) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                if (index < 0) return;
+                e.preventDefault();
+                move(index, index + (e.key === 'ArrowUp' ? -1 : 1));
+                return;
+            }
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+            if (e.key === 'j' || e.key === 'k') {
+                if (!items.length) return;
+                const next = index < 0 ? 0 : Math.min(items.length - 1, Math.max(0, index + (e.key === 'j' ? 1 : -1)));
+                setSelectedId(items[next].id);
+                document.getElementById(`step-${items[next].id}`)?.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter' && index >= 0 && !el?.closest('button, a, summary')) {
+                e.preventDefault();
+                setEditing(items[index]);
+            }
+        }
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
+
     return (
         <section className="stack" aria-labelledby="steps-h">
             <div className="page-head">
@@ -57,12 +95,18 @@ export function StepList({ chainId, steps, models, categories }: Props) {
                 <button className="btn btn-primary" type="button" onClick={() => setEditing('new')}>Add step</button>
             </div>
             {error && <p className="error" role="alert">{error}</p>}
-            {!items.length && <p className="card muted">No steps yet. Add one to get started.</p>}
+            {!items.length && (
+                <div className="card empty">
+                    <h3>No steps yet</h3>
+                    <p className="muted">Each step sends a prompt to a model; later steps can use earlier outputs as {'{{prev.<key>}}'}.</p>
+                </div>
+            )}
 
             <DndContext id={`steps-${chainId}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
                 <SortableContext items={items.map((s) => s.id)} strategy={verticalListSortingStrategy}>
                     {items.map((s, i) => (
-                        <StepCard key={s.id} step={s} index={i} last={i === items.length - 1}
+                        <StepCard key={s.id} chainId={chainId} step={s} index={i} last={i === items.length - 1}
+                            selected={s.id === selectedId} onSelect={() => setSelectedId(s.id)}
                             onEdit={() => setEditing(s)} onDelete={() => remove(s)} onMove={(d) => move(i, i + d)} />
                     ))}
                 </SortableContext>
@@ -75,6 +119,7 @@ export function StepList({ chainId, steps, models, categories }: Props) {
                     step={editing === 'new' ? null : editing}
                     models={models}
                     categories={categories}
+                    steps={items}
                     onClose={() => setEditing(null)}
                 />
             )}
@@ -82,18 +127,44 @@ export function StepList({ chainId, steps, models, categories }: Props) {
     );
 }
 
-function StepCard({ step, index, last, onEdit, onDelete, onMove }: {
-    step: Step; index: number; last: boolean;
-    onEdit: () => void; onDelete: () => void; onMove: (delta: number) => void;
+function StepCard({ chainId, step, index, last, selected, onSelect, onEdit, onDelete, onMove }: {
+    chainId: number; step: Step; index: number; last: boolean; selected: boolean;
+    onSelect: () => void; onEdit: () => void; onDelete: () => void; onMove: (delta: number) => void;
 }) {
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
+    const router = useRouter();
+    const inputs = useRunInputs();
     const [open, setOpen] = useState(false);
+    const [testing, setTesting] = useState(false);
+    const [test, setTest] = useState<TestResult | null>(null);
     const model = step.llm_models;
+
+    async function runTest() {
+        setTesting(true);
+        setTest(null);
+        try {
+            const res = await fetch(`/api/chains/${chainId}/steps/${step.id}/test`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ neighborhood: inputs.neighborhood, vibe: inputs.vibe, imageUrl: inputs.imageUrl }),
+            });
+            const body = (await res.json().catch(() => ({}))) as Partial<TestResult>;
+            setTest({ ok: false, error: null, result: null, seeded: [], blanks: [], ...body, ...(res.ok ? {} : { ok: false }) });
+        } catch (e) {
+            setTest({ ok: false, error: e instanceof Error ? e.message : 'Connection lost.', result: null, seeded: [], blanks: [] });
+        } finally {
+            setTesting(false);
+            router.refresh(); // the test is logged as a run
+        }
+    }
 
     return (
         <article
+            id={`step-${step.id}`}
             ref={setNodeRef}
-            className={`card step${step.is_active ? '' : ' inactive'}${isDragging ? ' dragging' : ''}`}
+            onClick={onSelect}
+            aria-current={selected || undefined}
+            className={`card step${step.is_active ? '' : ' inactive'}${isDragging ? ' dragging' : ''}${selected ? ' selected' : ''}`}
             style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 5 : undefined, position: 'relative' }}
         >
             <div className="step-num" aria-label={`Step ${index + 1}`}>{index + 1}</div>
@@ -120,8 +191,27 @@ function StepCard({ step, index, last, onEdit, onDelete, onMove }: {
                         aria-label={`Move ${step.name} up`}>↑ Up</button>
                     <button type="button" className="btn btn-sm" onClick={() => onMove(1)} disabled={last}
                         aria-label={`Move ${step.name} down`}>↓ Down</button>
+                    <button type="button" className="btn btn-sm" onClick={runTest} disabled={testing}
+                        title="Runs only this step, using the run inputs and earlier outputs from the last successful run">
+                        {testing ? 'Testing…' : 'Test this step'}
+                    </button>
                     <button type="button" className="btn btn-sm btn-danger" onClick={onDelete}>Delete</button>
                 </div>
+
+                {test && (
+                    <div className={`run-step ${test.ok ? 'done' : 'failed'}`} style={{ marginTop: '0.6rem' }} aria-live="polite">
+                        {test.error && <p className="error small">{test.error}</p>}
+                        {test.result?.text && <pre className="pre mono">{test.result.text}</pre>}
+                        {test.result?.error && <p className="error small">{test.result.error}</p>}
+                        <p className="muted small">
+                            {test.result && `${(test.result.latencyMs / 1000).toFixed(1)} s`}
+                            {test.result && (test.result.promptTokens !== null || test.result.completionTokens !== null)
+                                && ` · ${test.result.promptTokens ?? '?'} in / ${test.result.completionTokens ?? '?'} out`}
+                            {test.blanks.length > 0 && ` · no earlier output for ${test.blanks.map((b) => `{{prev.${b}}}`).join(', ')} (blank)`}
+                            {test.seeded.length > 0 && ` · earlier outputs from last successful run: ${test.seeded.join(', ')}`}
+                        </p>
+                    </div>
+                )}
             </div>
         </article>
     );

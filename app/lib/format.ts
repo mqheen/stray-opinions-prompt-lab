@@ -23,3 +23,11 @@ export function slugify(s: string) {
 
 // Placeholders that make a step need a photo.
 export const IMAGE_PLACEHOLDER = /\{\{\s*image_url\s*\}\}/;
+
+// Chains the live apps read. Editable here, but never deletable from this tool.
+export const PROTECTED_SLUGS = ['make_a_cat', 'spot_a_cat'];
+export const isProtectedSlug = (slug: string) => PROTECTED_SLUGS.includes(slug);
+
+export function needsImage(step: { prompt_template: string; system_prompt: string | null; llm_models: { kind: string } | null }) {
+    return IMAGE_PLACEHOLDER.test(step.prompt_template) || IMAGE_PLACEHOLDER.test(step.system_prompt ?? '') || step.llm_models?.kind === 'vision';
+}

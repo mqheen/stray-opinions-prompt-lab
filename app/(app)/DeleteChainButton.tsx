@@ -4,7 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteChain } from './actions';
 
-export function DeleteChainButton({ id, name, redirectTo }: { id: number; name: string; redirectTo?: string }) {
+export function DeleteChainButton({ id, name, redirectTo, locked }: { id: number; name: string; redirectTo?: string; locked?: boolean }) {
     const [pending, start] = useTransition();
     const [error, setError] = useState<string | null>(null);
     const router = useRouter();
@@ -23,7 +23,8 @@ export function DeleteChainButton({ id, name, redirectTo }: { id: number; name: 
 
     return (
         <>
-            <button type="button" className="btn btn-sm btn-danger" onClick={onClick} disabled={pending}>
+            <button type="button" className="btn btn-sm btn-danger" onClick={onClick} disabled={pending || locked}
+                title={locked ? 'Live in production: this chain is used by the apps and can’t be deleted here.' : undefined}>
                 {pending ? 'Deleting…' : 'Delete'}
             </button>
             {error && <span className="error small" role="alert"> {error}</span>}

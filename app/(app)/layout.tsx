@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSessionProfile } from '@/app/lib/auth';
 import { fullName } from '@/app/lib/format';
+import { ShortcutsHelp } from '@/app/components/ShortcutsHelp';
 import { ThemeToggle } from '@/app/components/ThemeToggle';
 import { signOut } from './actions';
 
@@ -38,6 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                     <Link href="/runs">Runs</Link>
                 </nav>
                 <span className="spacer" />
+                <ShortcutsHelp />
                 <ThemeToggle />
                 <span className="who">{fullName(profile, user.email ?? 'Admin')}</span>
                 <form action={signOut}>

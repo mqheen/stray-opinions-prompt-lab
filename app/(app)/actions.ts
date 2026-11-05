@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/app/lib/supabase/server';
 import { requireAdmin } from '@/app/lib/auth';
-import { slugify } from '@/app/lib/format';
+import { isProtectedSlug, slugify } from '@/app/lib/format';
 
 export type ActionResult = { error?: string; id?: number };
 
@@ -54,6 +54,8 @@ export async function saveChain(chainId: number | null, fd: FormData): Promise<A
 export async function deleteChain(chainId: number): Promise<ActionResult> {
     const admin = await requireAdmin();
     if (!admin) return NOT_ADMIN;
+    const { data: chain } = await admin.supabase.from('prompt_chains').select('slug').eq('id', chainId).maybeSingle();
+    if (chain && isProtectedSlug(chain.slug)) return { error: 'This chain is live in production and can\'t be deleted here.' };
     const { error } = await admin.supabase.from('prompt_chains').delete().eq('id', chainId);
     if (error) return { error: error.message };
     revalidatePath('/');
@@ -135,4 +137,81 @@ export async function reorderSteps(chainId: number, stepIds: number[]): Promise<
     revalidatePath(`/chains/${chainId}`);
     if (error) return { error: error.message };
     return {};
+}
+
+// ---- Duplicate and template ----
+
+async function freeSlug(supabase: Awaited<ReturnType<typeof createClient>>, base: string) {
+    const { data } = await supabase.from('prompt_chains').select('slug').like('slug', `${base}%`);
+    const taken = new Set((data ?? []).map((r) => r.slug));
+    if (!taken.has(base)) return base;
+    for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+}
+
+export async function duplicateChain(chainId: number): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    if (!admin) return NOT_ADMIN;
+    const { supabase } = admin;
+
+    const { data: chain } = await supabase.from('prompt_chains').select('slug, name, description, is_active').eq('id', chainId).maybeSingle();
+    if (!chain) return { error: 'Chain not found.' };
+    const { data: steps, error: stepsError } = await supabase
+        .from('prompt_chain_steps')
+        .select('step_order, name, model_id, system_prompt, prompt_template, temperature, max_tokens, output_key, term_category, is_active')
+        .eq('chain_id', chainId).order('step_order');
+    if (stepsError) return { error: stepsError.message };
+
+    const { data: copy, error } = await supabase.from('prompt_chains')
+        .insert({ ...chain, slug: await freeSlug(supabase, `${chain.slug}-copy`), name: `${chain.name} (copy)` })
+        .select('id').single();
+    if (error) return { error: dbError(error.message, error.code) };
+
+    if (steps?.length) {
+        const { error: copyError } = await supabase.from('prompt_chain_steps').insert(steps.map((s) => ({ ...s, chain_id: copy.id })));
+        if (copyError) {
+            await supabase.from('prompt_chains').delete().eq('id', copy.id); // don't leave a half-copied chain
+            return { error: copyError.message };
+        }
+    }
+    revalidatePath('/');
+    return { id: copy.id };
+}
+
+// The "Photo captions" example: describe a photo, find the funny, write five captions.
+export async function createTemplateChain(): Promise<ActionResult & { warning?: string }> {
+    const admin = await requireAdmin();
+    if (!admin) return NOT_ADMIN;
+    const { supabase } = admin;
+
+    const { data: models } = await supabase
+        .from('llm_models').select('id, kind, is_active, display_name, model_id').in('kind', ['vision', 'text']).order('id');
+    const pick = (kind: string) => models?.find((m) => m.kind === kind && m.is_active) ?? models?.find((m) => m.kind === kind);
+    const vision = pick('vision');
+    const text = pick('text');
+    if (!vision || !text) return { error: 'Needs one vision model and one text model in llm_models.' };
+
+    const { data: chain, error } = await supabase.from('prompt_chains')
+        .insert({
+            slug: await freeSlug(supabase, 'photo-captions'),
+            name: 'Photo captions',
+            description: 'Describe a photo, find the funny angle, then write five captions.',
+            is_active: true,
+        }).select('id').single();
+    if (error) return { error: dbError(error.message, error.code) };
+
+    const { error: stepsError } = await supabase.from('prompt_chain_steps').insert([
+        { chain_id: chain.id, step_order: 1, name: 'Describe the photo', model_id: vision.id, prompt_template: '{{image_url}}', output_key: 'description', temperature: 0.4, max_tokens: 400 },
+        { chain_id: chain.id, step_order: 2, name: 'Find the funny', model_id: text.id, prompt_template: 'Here is a photo description: {{prev.description}}. Say one funny thing about it, under 30 words.', output_key: 'angle', temperature: 0.8, max_tokens: 200 },
+        { chain_id: chain.id, step_order: 3, name: 'Five captions', model_id: text.id, prompt_template: 'Based on this: {{prev.angle}}. Write five short, funny captions, one per line.', output_key: 'captions', temperature: 0.9, max_tokens: 300 },
+    ]);
+    if (stepsError) {
+        await supabase.from('prompt_chains').delete().eq('id', chain.id);
+        return { error: stepsError.message };
+    }
+    revalidatePath('/');
+    return {
+        id: chain.id,
+        warning: vision.is_active ? undefined
+            : `Step 1 uses ${vision.display_name ?? vision.model_id}, which is inactive, so runs will fail there until you activate it or pick another model.`,
+    };
 }

@@ -2,13 +2,21 @@ import Link from 'next/link';
 import { fmtDateTime, fmtDuration, fullName } from '@/app/lib/format';
 import type { RunRow } from '@/app/lib/types';
 
-// Where cats are managed (bodega-admin). Override with NEXT_PUBLIC_ADMIN_URL.
-const ADMIN_URL = process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001';
+// Where cats are managed (bodega-admin).
+// In production set it to the admin app's Vercel domain.
+const ADMIN_URL = (process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001').replace(/\/$/, '');
 
 const STATUS_BADGE: Record<string, string> = { succeeded: 'badge-ok', failed: 'badge-bad', running: 'badge-warn' };
 
 export function RunsList({ runs, showChain }: { runs: RunRow[]; showChain?: boolean }) {
-    if (!runs.length) return <p className="card muted">No runs yet.</p>;
+    if (!runs.length) {
+        return (
+            <div className="card empty">
+                <h3>No runs yet</h3>
+                <p className="muted">{showChain ? 'Open a chain and press Run to see it logged here.' : 'Run the chain to see its history here.'}</p>
+            </div>
+        );
+    }
 
     return (
         <div className="stack">
@@ -21,6 +29,7 @@ export function RunsList({ runs, showChain }: { runs: RunRow[]; showChain?: bool
                                 <span>{fmtDateTime(r.started_at)}</span>
                                 <span className={`badge ${STATUS_BADGE[r.status] ?? ''}`}>{r.status}</span>
                                 <span className="muted small">{fmtDuration(r.duration_ms)}</span>
+                                {r.inputs?.note === 'step_test' && <span className="badge">step test</span>}
                                 <span className="muted small">by {fullName(r.profiles)}</span>
                                 {showChain && (
                                     r.chain_id && r.prompt_chains
@@ -36,7 +45,7 @@ export function RunsList({ runs, showChain }: { runs: RunRow[]; showChain?: bool
                             </p>
                             {r.generations && (
                                 <p>
-                                    Cat: <a href={`${ADMIN_URL}/cats`} target="_blank" rel="noreferrer">
+                                    Cat: <a href={`${ADMIN_URL}/cats/${r.generations.id}`} target="_blank" rel="noreferrer">
                                         #{r.generations.id} {r.generations.cat_name}
                                     </a> {r.generations.is_published ? '' : <span className="badge">draft</span>}
                                 </p>

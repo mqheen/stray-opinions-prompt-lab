@@ -31,7 +31,7 @@ export function cleanText(text: string) {
 
 // The bio step asks for JSON, but without response_format a model may fence it or answer in the
 // template's own "Name: <name>. <sentence>" shape. Accept all three; plain text becomes the bio alone.
-function parseBio(text: string): { name: string; bio: string } | null {
+export function parseBio(text: string): { name: string; bio: string } | null {
     const t = cleanText(text);
     const json = t.match(/\{[\s\S]*\}/)?.[0];
     if (json) {
