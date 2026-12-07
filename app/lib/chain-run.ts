@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ReadyStep } from '@/app/lib/pipeline';
+import { keyEnvProblem, type ReadyStep } from '@/app/lib/pipeline';
 import { needsImage } from '@/app/lib/format';
 
 // Loads one chain's active steps with models and providers, and says exactly what's
@@ -27,6 +27,8 @@ export async function loadChainSteps(
         if (!p?.is_active || !p.base_url || !p.api_key_env) {
             return { error: `Step "${s.name}": the model's provider is inactive or missing a base URL / key env.` };
         }
+        const keyProblem = keyEnvProblem(p.api_key_env);
+        if (keyProblem) return { error: `Step "${s.name}": ${keyProblem}` };
     }
     return { steps };
 }
@@ -62,5 +64,7 @@ export async function loadOneStep(
     if (!p?.is_active || !p.base_url || !p.api_key_env) {
         return { error: `Step "${step.name}": the model's provider is inactive or missing a base URL / key env.` };
     }
+    const keyProblem = keyEnvProblem(p.api_key_env);
+    if (keyProblem) return { error: `Step "${step.name}": ${keyProblem}` };
     return { step };
 }

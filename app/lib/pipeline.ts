@@ -99,6 +99,16 @@ export function describeMessages(messages: Message[]) {
     }).join('\n\n');
 }
 
+// llm_providers.api_key_env comes from the database, so only these names may be read from process.env.
+// Anything else (SUPABASE_SERVICE_ROLE_KEY, say) is refused even if a provider row names it.
+export const ALLOWED_KEY_ENVS: readonly string[] = ['GROQ_API_KEY', 'FAL_KEY'];
+
+export function keyEnvProblem(name: string) {
+    return ALLOWED_KEY_ENVS.includes(name)
+        ? null
+        : `Provider key env "${name}" is not allowed. Allowed: ${ALLOWED_KEY_ENVS.join(', ')} (see ALLOWED_KEY_ENVS in app/lib/pipeline.ts).`;
+}
+
 type Provider = { base_url: string | null; api_key_env: string | null; is_active: boolean };
 type Model = { id: number; model_id: string; kind: 'text' | 'vision' | 'image'; supports_temperature: boolean; is_active: boolean; llm_providers: Provider | null };
 type Step = {
@@ -258,8 +268,11 @@ export async function runSteps(supabase: SupabaseClient, steps: ReadyStep[], inp
         if (m.kind === 'image' && opts.skipImage) continue;
 
         opts.begin?.(step.name);
-        const apiKey = process.env[m.llm_providers.api_key_env!];
-        if (!apiKey) return { ok: false, status: 500, error: `${m.llm_providers.api_key_env} is not set.` };
+        const keyEnv = m.llm_providers.api_key_env!;
+        const notAllowed = keyEnvProblem(keyEnv);
+        if (notAllowed) return { ok: false, status: 500, error: notAllowed };
+        const apiKey = process.env[keyEnv];
+        if (!apiKey) return { ok: false, status: 500, error: `${keyEnv} is not set.` };
 
         const tone = step.term_category ? pickWeighted(await termsFor(step.term_category))?.term ?? '' : '';
         const vars: Record<string, string> = {
