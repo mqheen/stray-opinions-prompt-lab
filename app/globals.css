@@ -1,5 +1,5 @@
-/* Bodega Cats family styles. Tokens and component CSS are copied from humor-project's globals.css
-   (and bodega-admin's for danger/error/status). Dark mode swaps paper/ink/card only. */
+/* Stray Opinions family styles. Tokens and component CSS are copied from stray-opinions's globals.css
+   (and the admin app's for danger/error/status). Dark mode swaps paper/ink/card only. */
 :root {
   --paper: #FFF7EE;
   --card: #FFF7EE;
@@ -76,7 +76,7 @@ code, pre, .mono { font-family: var(--font-mono), monospace; font-size: 13px; }
 .row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .spacer { flex: 1; }
 
-/* Nav (humor-project) */
+/* Nav (stray-opinions) */
 .nav { position: sticky; top: 0; z-index: 20; background: var(--paper); border-bottom: 1.5px solid var(--ink); }
 .nav-inner { max-width: 1280px; margin: 0 auto; padding: 0.6rem 1.5rem; display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1.5rem; min-height: var(--nav-h); }
 .brand { display: flex; align-items: center; gap: 0.5rem; text-decoration: none; font-family: var(--font-display), sans-serif; font-weight: 800; font-size: 1.3rem; letter-spacing: -0.03em; }
@@ -88,7 +88,7 @@ code, pre, .mono { font-family: var(--font-mono), monospace; font-size: 13px; }
 .nav-auth { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .who { font-size: 0.9rem; font-weight: 700; color: var(--muted-ink); }
 
-/* Thin awning under the nav, scalloped bottom edge (humor-project's .awning, 24px) */
+/* Thin awning under the nav, scalloped bottom edge (stray-opinions's .awning, 24px) */
 .awning-strip {
   height: 24px;
   background: repeating-linear-gradient(135deg, var(--red) 0 12px, var(--awning-stripe) 12px 24px);
@@ -107,7 +107,7 @@ code, pre, .mono { font-family: var(--font-mono), monospace; font-size: 13px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .center-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2.5rem 1.5rem; }
 
-/* Buttons (humor-project, exact) */
+/* Buttons (stray-opinions, exact) */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   padding: 0.6rem 1.1rem; border-radius: 10px;
@@ -130,7 +130,7 @@ code, pre, .mono { font-family: var(--font-mono), monospace; font-size: 13px; }
 .btn-sm { padding: 0.4rem 0.85rem; font-size: 0.9rem; }
 .icon-btn { padding: 0.4rem 0.6rem; min-width: 2.25rem; }
 
-/* Inputs (humor-project .input) */
+/* Inputs (stray-opinions .input) */
 input[type='text'], input[type='url'], input[type='number'], input[type='search'], select, textarea {
   width: 100%; padding: 0.8rem 1rem; border-radius: 10px; border: 1.5px solid var(--ink);
   background: var(--card); color: var(--ink); font-weight: 400;
@@ -152,7 +152,7 @@ label.field > .hint { font-weight: 400; font-size: 0.85rem; color: var(--muted-i
 .filters input[type='search'] { width: 16rem; max-width: 100%; }
 .filters select { width: auto; }
 
-/* Flyer cards (humor-project .card, with tape) */
+/* Flyer cards (stray-opinions .card, with tape) */
 .card {
   position: relative;
   background: var(--card); border: 1.5px solid var(--ink); border-radius: 4px;
@@ -170,7 +170,7 @@ label.field > .hint { font-weight: 400; font-size: 0.85rem; color: var(--muted-i
 .center-card { text-align: center; display: grid; gap: 1rem; max-width: 420px; padding: 2rem; border-radius: 6px; box-shadow: 6px 6px 0 var(--shadow-ink); }
 .empty { display: grid; gap: 0.7rem; justify-items: start; }
 
-/* Chips (humor-project .sticker / .chip) */
+/* Chips (stray-opinions .sticker / .chip) */
 .badge {
   display: inline-flex; align-items: center; padding: 0.18rem 0.6rem; max-width: 100%;
   background: var(--butter); color: var(--on-chip); border: 1.5px solid var(--ink); border-radius: 6px;
@@ -188,7 +188,7 @@ label.field > .hint { font-weight: 400; font-size: 0.85rem; color: var(--muted-i
 .pill-succeeded { background: var(--mint); color: var(--on-chip); }
 .pill-failed { background: var(--red); color: #FFF7EE; }
 
-/* Segmented tabs (humor-project New/Top toggle) */
+/* Segmented tabs (stray-opinions New/Top toggle) */
 .segmented { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 10px; overflow: hidden; box-shadow: 3px 3px 0 var(--shadow-ink); }
 .seg { padding: 0.6rem 1.1rem; border: 0; background: var(--card); color: var(--muted-ink); font-weight: 700; cursor: pointer; }
 .seg + .seg { border-left: 1.5px solid var(--ink); }
@@ -260,7 +260,7 @@ label.field > .hint { font-weight: 400; font-size: 0.85rem; color: var(--muted-i
 .warn-line { background: var(--butter); color: var(--on-chip); border: 1.5px solid var(--ink); border-radius: 6px; padding: 0.3rem 0.6rem; font-size: 0.85rem; font-weight: 700; }
 .error-box { margin: 0; padding: 0.6rem 0.8rem; background: var(--stripe); border-left: 4px solid var(--red); border-radius: 4px; font-size: 0.92rem; white-space: pre-wrap; word-break: break-word; }
 
-/* Run output: humor-project's checklist look */
+/* Run output: stray-opinions's checklist look */
 .run-step { border-left: 3px dashed var(--ink); padding-left: 0.8rem; }
 .run-step.running { border-left-color: var(--red); }
 .run-step.done { border-left-style: solid; }
@@ -280,7 +280,7 @@ dialog { border: 1.5px solid var(--ink); border-radius: 6px; background: var(--c
 dialog::backdrop { background: var(--backdrop); }
 dialog.media-dialog { width: min(980px, calc(100vw - 2rem)); }
 
-/* Shortcuts popover (humor-project .info-pop) */
+/* Shortcuts popover (stray-opinions .info-pop) */
 .popover-wrap { position: relative; }
 .popover { position: absolute; right: 0; top: calc(100% + 8px); width: 20rem; max-width: 80vw; z-index: 30; display: grid; gap: 0.5rem; background: var(--butter); color: var(--on-chip); box-shadow: 3px 3px 0 var(--shadow-ink); border-radius: 6px; padding: 0.7rem 0.9rem; }
 .popover:hover { box-shadow: 3px 3px 0 var(--shadow-ink); }
@@ -300,7 +300,7 @@ kbd { font-family: var(--font-mono), monospace; font-size: 0.8rem; background: v
   .chain-card:nth-child(odd) { transform: rotate(-0.5deg); }
 }
 
-/* Motion: all transitions live here so reduced-motion users get none (humor-project convention) */
+/* Motion: all transitions live here so reduced-motion users get none (stray-opinions convention) */
 @media (prefers-reduced-motion: no-preference) {
   .card { transition: box-shadow 150ms ease-out; }
   .card::before { transition: transform 150ms ease-out; }

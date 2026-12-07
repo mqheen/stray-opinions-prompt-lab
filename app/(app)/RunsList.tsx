@@ -3,7 +3,7 @@ import { StatusPill } from '@/app/components/StatusPill';
 import { fmtDateTime, fmtDuration, fullName } from '@/app/lib/format';
 import type { RunRow } from '@/app/lib/types';
 
-// Where cats are managed (bodega-admin).
+// Where cats are managed (the admin app).
 // In production set it to the admin app's Vercel domain.
 const ADMIN_URL = (process.env.NEXT_PUBLIC_ADMIN_URL ?? 'http://localhost:3001').replace(/\/$/, '');
 

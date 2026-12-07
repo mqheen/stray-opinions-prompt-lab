@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, JetBrains_Mono, Nunito_Sans } from "next/font/google";
 import "./globals.css";
 
-// Same families and weights as humor-project; the mono face is only for prompts and slugs.
+// Same families and weights as stray-opinions; the mono face is only for prompts and slugs.
 const display = Bricolage_Grotesque({ subsets: ["latin"], weight: "800", variable: "--font-display" });
 const body = Nunito_Sans({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-body" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: "Bodega Chains",
-  description: "Build, reorder and run prompt chains for the bodega cats app",
+  title: "Stray Opinions Prompt Lab",
+  description: "Build, reorder and run prompt chains for the Stray Opinions app",
 };
 
 // Runs before first paint so the saved theme is applied with no flash.

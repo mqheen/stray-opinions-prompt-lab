@@ -10,7 +10,7 @@ const LINKS = [
 ];
 
 // Nav with the cat mark and the single awning-red bar that slides under the active link
-// (same approach as humor-project's Nav.tsx).
+// (same approach as stray-opinions's Nav.tsx).
 export function AppNav({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const linksRef = useRef<HTMLElement>(null);
@@ -44,7 +44,7 @@ export function AppNav({ children }: { children: React.ReactNode }) {
                         <circle cx="18" cy="13" r="1.4" fill="var(--on-chip)" />
                         <path d="M12.6 16 h2.8 l-1.4 1.7 z" fill="var(--red)" stroke="var(--on-chip)" strokeWidth="0.8" strokeLinejoin="round" />
                     </svg>
-                    Bodega Chains
+                    Stray Opinions Prompt Lab
                 </Link>
                 <nav className="nav-links" aria-label="Main" ref={linksRef}>
                     {LINKS.map((l) => {
