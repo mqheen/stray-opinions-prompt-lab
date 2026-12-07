@@ -2,20 +2,11 @@
 
 The prompt chain editor for [Stray Opinions](https://github.com/mqheen/stray-opinions). A prompt chain is an ordered list of LLM steps where each step's output feeds the next. The Stray Opinions app reads these chains from the database at request time, so editing one here changes what the live app generates. This README is the short one; the main repo's README explains the whole system.
 
-## Screenshots
+![The Make a cat chain page: three steps with highlighted placeholders, the run form, and a list of recent runs](docs/screenshots/chain.png)
 
-![Chain list with the two Live chains and a template chain](docs/screenshots/chains.png)
-*The chain list. Make a cat and Spot a cat are Live.*
-
-![Make a cat chain page with its steps, run form and recent runs](docs/screenshots/chain.png)
-*A chain page: the steps with highlighted placeholders, the run form and recent runs.*
-
-![An expanded Make a cat run showing prompts and responses](docs/screenshots/runs.png)
-*One Make a cat run: the bio and roast steps with the prompt sent and the response.*
-
-| Login, light | Login, dark |
+| All chains | One run, step by step |
 | --- | --- |
-| ![Login page in light theme](docs/screenshots/login-light.png) | ![Login page in dark theme](docs/screenshots/login-dark.png) |
+| ![The chain list with Make a cat and Spot a cat marked Live, and a Photo captions chain](docs/screenshots/chains.png) | ![An expanded Make a cat run showing the prompt sent and the response for the bio and roast steps](docs/screenshots/runs.png) |
 
 ## What you can do here
 
